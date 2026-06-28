@@ -18,13 +18,13 @@ app.post("/api/chat", async (req, res) => {
       });
     }
 
-    const reply = await generateChatReply({
+    const result = await generateChatReply({
       message,
       memory,
       history,
     });
 
-    res.json({ reply });
+    res.json(result);
   } catch (error) {
     console.error("AI server error:", error);
 
