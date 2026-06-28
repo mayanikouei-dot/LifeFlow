@@ -6,6 +6,7 @@ import {
   addMemoryFact,
   shouldRemember,
 } from "../services/memoryService";
+import { addReflectionToMemory } from "../server/memoryTools";
 
 export default function AI() {
   const [messages, setMessages] = useState([
@@ -98,6 +99,18 @@ export default function AI() {
       };
 
       setMessages((prev) => [...prev, aiMessage]);
+
+      if (data.reflection?.shouldRemember) {
+        const reflectedMemory = addReflectionToMemory(
+          updatedMemory,
+          data.reflection
+        );
+
+        setMemory(reflectedMemory);
+
+        const user = auth.currentUser;
+        await saveUserMemory(user?.uid, reflectedMemory);
+      }
     } catch (error) {
       console.error("Flow Error:", error);
 
