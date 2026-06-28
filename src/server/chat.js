@@ -1,23 +1,27 @@
 import { callOllama } from "./ollama.js";
 import { createPlan } from "./planner.js";
 import { buildChatPrompt } from "./prompts.js";
+import { retrieveMemories } from "./memoryEngine.js";
 
 export async function generateChatReply({
   message,
-  memories = [],
+  memory = {},
   history = [],
 }) {
-  const safeMemories = Array.isArray(memories) ? memories : [];
   const safeHistory = Array.isArray(history) ? history.slice(-8) : [];
 
   const plan = await createPlan({
     message,
-    memories: safeMemories,
+  });
+
+  const relevantMemories = retrieveMemories({
+    memory,
+    plan,
   });
 
   const prompt = buildChatPrompt({
     message,
-    memories: safeMemories,
+    memories: relevantMemories,
     history: safeHistory,
     plan,
   });

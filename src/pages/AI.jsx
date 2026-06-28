@@ -4,7 +4,7 @@ import {
   getUserMemory,
   saveUserMemory,
   addMemoryFact,
-  getRelevantMemories,
+  shouldRemember,
 } from "../services/memoryService";
 
 export default function AI() {
@@ -16,7 +16,18 @@ export default function AI() {
   ]);
 
   const [input, setInput] = useState("");
-  const [memory, setMemory] = useState({ memories: [] });
+  const [memory, setMemory] = useState({
+    profile: {
+      name: "",
+      birthday: "",
+      location: "",
+    },
+    preferences: [],
+    goals: [],
+    projects: [],
+    recentEvents: [],
+    facts: [],
+  });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -29,28 +40,9 @@ export default function AI() {
     loadMemory();
   }, []);
 
-  function shouldRemember(text) {
-    const lower = text.toLowerCase();
-
-    return (
-      lower.includes("remember that") ||
-      lower.includes("my name is") ||
-      lower.includes("i like") ||
-      lower.includes("i prefer") ||
-      lower.includes("i want you to remember") ||
-      lower.includes("from now on")
-    );
-  }
-
-  function cleanMemoryFact(text) {
-    return text
-      .replace(/remember that/gi, "")
-      .replace(/i want you to remember/gi, "")
-      .trim();
-  }
-
   async function sendMessage() {
     const userText = input.trim();
+
     if (!userText || loading) return;
 
     setInput("");
@@ -67,22 +59,17 @@ export default function AI() {
     let updatedMemory = memory;
 
     if (shouldRemember(userText)) {
-      const fact = cleanMemoryFact(userText);
-      updatedMemory = addMemoryFact(memory, fact);
+      updatedMemory = addMemoryFact(memory, userText);
       setMemory(updatedMemory);
 
       const user = auth.currentUser;
       await saveUserMemory(user?.uid, updatedMemory);
     }
 
-    const relevantMemories = getRelevantMemories(updatedMemory, userText);
-
-    const history = updatedMessages
-      .slice(-8)
-      .map((msg) => ({
-        role: msg.role,
-        text: msg.text,
-      }));
+    const history = updatedMessages.slice(-8).map((msg) => ({
+      role: msg.role,
+      text: msg.text,
+    }));
 
     try {
       const response = await fetch("http://localhost:3001/api/chat", {
@@ -92,10 +79,14 @@ export default function AI() {
         },
         body: JSON.stringify({
           message: userText,
-          memories: relevantMemories,
+          memory: updatedMemory,
           history,
         }),
       });
+
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}`);
+      }
 
       const data = await response.json();
 
@@ -103,23 +94,23 @@ export default function AI() {
         role: "ai",
         text:
           data.reply ||
-          "Sorry, my brain glitched for a second. Try saying that again?",
+          "My brain glitched for a second. Can you try that again?",
       };
 
       setMessages((prev) => [...prev, aiMessage]);
     } catch (error) {
-      console.error(error);
+      console.error("Flow Error:", error);
 
       setMessages((prev) => [
         ...prev,
         {
           role: "ai",
-          text: "I could not connect to Flow AI. Make sure the server and Ollama are running.",
+          text: "I couldn't reach Flow right now.",
         },
       ]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   function handleKeyDown(e) {

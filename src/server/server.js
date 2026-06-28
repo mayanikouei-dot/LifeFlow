@@ -10,7 +10,7 @@ app.use(express.json());
 
 app.post("/api/chat", async (req, res) => {
   try {
-    const { message, memories, history } = req.body;
+    const { message, memory, history } = req.body;
 
     if (!message || typeof message !== "string") {
       return res.status(400).json({
@@ -20,7 +20,7 @@ app.post("/api/chat", async (req, res) => {
 
     const reply = await generateChatReply({
       message,
-      memories,
+      memory,
       history,
     });
 
